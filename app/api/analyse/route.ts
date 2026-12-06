@@ -806,7 +806,8 @@ export async function POST(request: NextRequest) {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ anonId: who, question: nflEvent.title || query,
                 aiConfidence: nflOwn.blended, marketOdds: mine.prob,
-                category: marketType, topOutcome: nflOwn.homeTeam }),
+                category: marketType, topOutcome: nflOwn.homeTeam,
+                eventSlug: nflEvent.slug || null }),
               signal: AbortSignal.timeout(4000),
             });
           }

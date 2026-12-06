@@ -28,6 +28,8 @@ async function ensureTable(sql: any) {
     created_at TIMESTAMPTZ DEFAULT NOW()
   )`;
   await sql`ALTER TABLE journal ADD COLUMN IF NOT EXISTS top_outcome TEXT`;
+  // The exact market this predicted, so settling never has to guess from words.
+  await sql`ALTER TABLE journal ADD COLUMN IF NOT EXISTS event_slug TEXT`;
 }
 
 // Save a prediction
@@ -55,8 +57,8 @@ export async function POST(req: NextRequest) {
     if (dupe.length > 0) return NextResponse.json({ ok: true, id: dupe[0].id, duplicate: true });
 
     await sql`
-      INSERT INTO journal (id, anon_id, question, ai_confidence, market_odds, edge, category, top_outcome)
-      VALUES (${id}, ${anonId}::uuid, ${question}, ${conf}, ${market}, ${edge}, ${String(body.category || 'other')}, ${body.topOutcome ? String(body.topOutcome).slice(0,120) : null})
+      INSERT INTO journal (id, anon_id, question, ai_confidence, market_odds, edge, category, top_outcome, event_slug)
+      VALUES (${id}, ${anonId}::uuid, ${question}, ${conf}, ${market}, ${edge}, ${String(body.category || 'other')}, ${body.topOutcome ? String(body.topOutcome).slice(0,120) : null}, ${body.eventSlug ? String(body.eventSlug).slice(0,200) : null})
       ON CONFLICT (id) DO NOTHING`;
 
     return NextResponse.json({ ok: true, id });

@@ -118,7 +118,7 @@ export async function GET(request: NextRequest) {
     )`;
 
     const pending = await sql`
-      SELECT id, question, ai_confidence, top_outcome FROM journal
+      SELECT id, question, ai_confidence, top_outcome, event_slug FROM journal
       WHERE result = 'pending' AND created_at < NOW() - INTERVAL '1 day'
       ORDER BY created_at ASC LIMIT 80`;
 
@@ -157,6 +157,19 @@ export async function GET(request: NextRequest) {
       for (const ev of events) {
         const s = matchScore(p.question, ev.title || '');
         if (s > bestScore) { bestScore = s; best = ev; }
+      }
+      // Paging closed events by endDate descending never reaches a game from a
+      // few weeks ago - Polymarket holds thousands of closed markets ending in
+      // 2027 and 2028, so "Browns vs. Steelers" scored 0.00 against 2000 of them.
+      // When we stored the slug, ask for that one market directly.
+      if (p.event_slug) {
+        try {
+          const r = await fetch('https://gamma-api.polymarket.com/events?slug=' + encodeURIComponent(String(p.event_slug)),
+            { signal: AbortSignal.timeout(8000) });
+          const arr = await r.json();
+          const ev = Array.isArray(arr) ? arr[0] : null;
+          if (ev) { best = ev; bestScore = 1; }
+        } catch { /* fall through to the title search */ }
       }
       if (!best || bestScore < 0.6) {
         unresolved.push({ q: shortQ(p.question), why: 'no finished market matched (best score ' + bestScore.toFixed(2) + ')' });
