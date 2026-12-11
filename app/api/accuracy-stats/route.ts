@@ -85,9 +85,8 @@ export async function GET(_request: NextRequest) {
       }
       const hits = inBand.filter((r: any) => {
         const conf = Number(r.ai_confidence);
-        // For a folded (sub-50) call, the stated claim was that it would NOT happen,
-        // so an 'incorrect' row means that claim held.
-        return conf >= 50 ? r.result === 'correct' : r.result === 'incorrect';
+        // result is already "were we right", so it needs no folding here.
+        return r.result === 'correct';
       }).length;
       const claimedAvg = Math.round(
         inBand.reduce((s: number, r: any) => {
@@ -126,9 +125,12 @@ export async function GET(_request: NextRequest) {
       const sum = scored.reduce((acc: number, r: any) => {
         const conf = Number(r.ai_confidence);
         const stated = conf >= 50 ? conf : 100 - conf;
-        const happened = conf >= 50
-          ? (r.result === 'correct' ? 1 : 0)
-          : (r.result === 'incorrect' ? 1 : 0);
+        // `stated` is already folded to the side we favoured, and the resolver
+        // writes result as "were we right" (weBackedThem === theyWon) - NOT
+        // "did the predicted team win". Inverting it for sub-50 calls therefore
+        // scored every one of them backwards: a 33% call on a team that WON came
+        // out as a hit, with Brier 0.1089 and skill +56 instead of 0.4489 and -80.
+        const happened = r.result === 'correct' ? 1 : 0;
         return acc + Math.pow((stated / 100) - happened, 2);
       }, 0);
       brier = Math.round((sum / scored.length) * 10000) / 10000;
@@ -155,9 +157,12 @@ export async function GET(_request: NextRequest) {
         const conf = Number(r.ai_confidence);          // our call decides the direction
         const p = Number(r[probField]);
         const stated = conf >= 50 ? p : 100 - p;
-        const happened = conf >= 50
-          ? (r.result === 'correct' ? 1 : 0)
-          : (r.result === 'incorrect' ? 1 : 0);
+        // `stated` is already folded to the side we favoured, and the resolver
+        // writes result as "were we right" (weBackedThem === theyWon) - NOT
+        // "did the predicted team win". Inverting it for sub-50 calls therefore
+        // scored every one of them backwards: a 33% call on a team that WON came
+        // out as a hit, with Brier 0.1089 and skill +56 instead of 0.4489 and -80.
+        const happened = r.result === 'correct' ? 1 : 0;
         return acc + Math.pow((stated / 100) - happened, 2);
       }, 0) / vsMarket.length;
 
